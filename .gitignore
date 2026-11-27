@@ -1,0 +1,18 @@
+# Lista de permissão: só entra no repositório o que está liberado abaixo.
+# Planilhas, documentos internos e qualquer arquivo novo ficam de fora.
+*
+
+!/.gitignore
+!/README.md
+!/LICENSE
+!/iniciar.py
+
+!/cta_notas/
+!/cta_notas/*.py
+!/tests/
+!/tests/*.py
+!/installer/
+!/installer/notas-cta.iss
+!/.github/
+!/.github/workflows/
+!/.github/workflows/instalador.yml

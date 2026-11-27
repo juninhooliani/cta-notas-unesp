@@ -1,0 +1,58 @@
+# Notas CTA
+
+Programa para professores conferirem uma planilha de notas e faltas e enviarem os valores ao sistema CTA. Roda no próprio computador.
+
+> Projeto independente, **sem vínculo oficial com a UNESP**. Sem garantia: confira sempre o resultado no site do CTA.
+>
+> A consulta e a conferência da planilha foram verificadas no CTA real. **O envio (gravação) só foi testado com um CTA simulado.** No primeiro uso, envie um aluno e confira no site antes de enviar a turma.
+
+## Instalar (Windows 10 ou 11, 64 bits)
+
+1. Baixe o [NotasCTA-Setup.exe](https://github.com/juninhooliani/cta-notas-unesp/releases/latest/download/NotasCTA-Setup.exe).
+2. Execute o arquivo. O instalador não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações** e em **Executar assim mesmo**. Faça isso somente com o arquivo baixado desta página.
+3. Conclua a instalação e abra **Notas CTA** pelo atalho.
+
+O Python necessário já vem dentro do instalador. Não é preciso instalar mais nada nem ter senha de administrador.
+
+## Usar
+
+Ao abrir, aparece uma janela preta e a página do programa no navegador. Deixe a janela aberta enquanto estiver usando.
+
+1. **Só na primeira vez:** abra o CTA no navegador, como de costume, copie o endereço da barra e cole no programa.
+2. Entre com seu usuário e senha do CTA.
+3. Baixe sua planilha como `.xlsx`, escolha disciplina e período e arraste o arquivo para a área tracejada.
+4. Confirme a aba e as colunas de nome, nota e faltas.
+5. Revise a prévia. A prévia não grava nada.
+6. Para enviar, marque um aluno em "Enviar só este", abra a confirmação, confira, marque a autorização e clique em "Gravar no CTA". Depois de um aluno confirmado, o envio da turma é liberado para aquela disciplina e período.
+
+Ao terminar, clique em **Sair** e feche a janela preta.
+
+- Notas são arredondadas para duas casas (7,255 vira 7,26).
+- Célula de nota ou falta em branco mantém o valor do CTA.
+- O CTA grava a turma inteira de uma vez: os demais valores são reenviados como estão.
+- O resultado não é salvo em arquivo. Guarde a tela se quiser os valores anteriores.
+
+## Segurança
+
+- A senha fica só na memória enquanto o programa está aberto. A única coisa gravada no computador é o endereço do CTA.
+- Antes de entrar, confira o endereço mostrado na tela de login: a senha é enviada para ele.
+- Se o endereço do CTA começar com `http://`, a conexão não é criptografada. Não use em Wi-Fi público ou compartilhado.
+- A página do programa só é acessível no próprio computador.
+
+## Para quem desenvolve
+
+Python 3.9 ou mais recente, somente biblioteca padrão.
+
+```powershell
+python iniciar.py
+```
+
+Testes (CTA simulado, dados fictícios):
+
+```powershell
+python -m unittest discover -s tests
+```
+
+O instalador é gerado pelo GitHub Actions (`.github/workflows/instalador.yml`). Uma tag `vX.Y.Z` publica uma nova versão.
+
+Licença [MIT](LICENSE).
