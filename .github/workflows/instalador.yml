@@ -60,7 +60,8 @@ jobs:
 
       - name: Juntar o manual
         shell: pwsh
-        run: Copy-Item manual\Manual-NotasCTA.pdf saida\n
+        run: Copy-Item manual\Manual-NotasCTA.pdf saida\
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: instalador
