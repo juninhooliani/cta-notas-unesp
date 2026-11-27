@@ -4,7 +4,9 @@ Programa para professores conferirem uma planilha de notas e faltas e enviarem o
 
 > Projeto independente, **sem vínculo oficial com a UNESP**. Sem garantia: confira sempre o resultado no site do CTA.
 >
-> A consulta e a conferência da planilha foram verificadas no CTA real. **O envio (gravação) só foi testado com um CTA simulado.** No primeiro uso, é recomendável enviar um aluno e conferir no site antes de atualizar a turma.
+> A consulta, a conferência da planilha e o envio já funcionaram no CTA real. No primeiro uso, é recomendável enviar um aluno e conferir no site antes de atualizar a turma.
+
+**[Manual em PDF](https://github.com/juninhooliani/cta-notas-unesp/releases/latest/download/Manual-NotasCTA.pdf)**: instalação e uso, passo a passo, com imagens.
 
 ## Instalar (Windows 10 ou 11, 64 bits)
 
@@ -18,7 +20,7 @@ O Python necessário já vem dentro do instalador. Não é preciso instalar mais
 
 Ao abrir, aparece uma janela preta e a página do programa no navegador. Deixe a janela aberta enquanto estiver usando.
 
-1. **Só na primeira vez:** abra o CTA no navegador, como de costume, copie o endereço da barra e cole no programa.
+1. **Só na primeira vez:** abra o CTA no navegador, como de costume, copie o endereço da barra e cole no programa. O manual mostra onde achar o endereço na planilha.
 2. Entre com seu usuário e senha do CTA.
 3. Baixe sua planilha como `.xlsx`, escolha disciplina e período e arraste o arquivo para a área tracejada.
 4. Confirme a aba e as colunas de nome, nota e faltas.
@@ -52,6 +54,8 @@ Testes (CTA simulado, dados fictícios):
 ```powershell
 python -m unittest discover -s tests
 ```
+
+O manual (`manual/Manual-NotasCTA.pdf`) é gerado com `python manual/gerar.py` (precisa do Microsoft Edge). Gere de novo quando as telas mudarem.
 
 O instalador é gerado pelo GitHub Actions (`.github/workflows/instalador.yml`). Uma tag `vX.Y.Z` publica uma nova versão.
 

@@ -13,6 +13,9 @@
 !/tests/*.py
 !/installer/
 !/installer/notas-cta.iss
+!/manual/
+!/manual/gerar.py
+!/manual/Manual-NotasCTA.pdf
 !/.github/
 !/.github/workflows/
 !/.github/workflows/instalador.yml

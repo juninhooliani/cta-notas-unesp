@@ -58,10 +58,15 @@ jobs:
           & "$pasta\python\python.exe" -c "import sys; sys.path.insert(0, sys.argv[1]); import iniciar; from cta_notas.web import criar_servidor; criar_servidor().server_close()" "$pasta\app"
           if ($LASTEXITCODE -ne 0) { throw "O programa instalado não abriu" }
 
+      - name: Juntar o manual
+        shell: pwsh
+        run: Copy-Item manual\Manual-NotasCTA.pdf saida\n
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: instalador
-          path: saida/NotasCTA-Setup.exe
+          path: |
+            saida/NotasCTA-Setup.exe
+            saida/Manual-NotasCTA.pdf
           if-no-files-found: error
 
   publicar:
@@ -80,5 +85,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           soma=$(sha256sum NotasCTA-Setup.exe | cut -d' ' -f1)
-          printf 'Instalador para Windows 10/11 (64 bits). Veja as instruções no README.\n\nO envio ao CTA só foi testado com um CTA simulado: envie um aluno e confira antes de enviar a turma.\n\nSHA-256 do instalador: `%s`\n' "$soma" > notas.md
-          gh release create "$GITHUB_REF_NAME" NotasCTA-Setup.exe --repo "$GITHUB_REPOSITORY" --verify-tag --title "Notas CTA $GITHUB_REF_NAME" --notes-file notas.md
+          printf 'Instalador para Windows 10/11 (64 bits). Instruções passo a passo no arquivo Manual-NotasCTA.pdf, abaixo.\n\nNo primeiro uso, é recomendável enviar um aluno e conferir no site antes de atualizar a turma.\n\nSHA-256 do instalador: `%s`\n' "$soma" > notas.md
+          gh release create "$GITHUB_REF_NAME" NotasCTA-Setup.exe Manual-NotasCTA.pdf --repo "$GITHUB_REPOSITORY" --verify-tag --title "Notas CTA $GITHUB_REF_NAME" --notes-file notas.md
