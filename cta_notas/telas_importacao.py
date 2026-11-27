@@ -243,9 +243,9 @@ def desenhar_previa(token, estado, campos, analise, erro=""):
         escolha = ""
         if muda:
             com_mudanca += 1
-            marcado = " checked" if campos.get("so") == str(aluno["linha"]) else ""
-            escolha = ("<input type='radio' name='so' value='%d' aria-label='Enviar só "
-                       "este'%s>" % (aluno["linha"], marcado))
+            marcado = " checked" if campos.get("so_%d" % aluno["linha"]) else ""
+            escolha = ("<input type='checkbox' name='so_%d' value='sim' aria-label="
+                       "'Enviar %s'%s>" % (aluno["linha"], e(atual.get("nome")), marcado))
         linha = "<tr><td>%s</td>%s<td>%s</td><td>%s</td></tr>" % (
             nome, celulas, "<br>".join(e(n) for n in notas), escolha)
         # o que muda ou pede atenção fica à vista; o resto, recolhido
@@ -253,7 +253,7 @@ def desenhar_previa(token, estado, campos, analise, erro=""):
 
     def tabela(linhas):
         return ("<div class='rolagem'><table><tr><th>Aluno</th><th>Nota</th><th>Faltas</th>"
-                "<th>Observação</th><th>Enviar só este</th></tr>%s</table></div>"
+                "<th>Observação</th><th>Enviar</th></tr>%s</table></div>"
                 % "".join(linhas))
 
     corpo = passos(4) + _titulo(importado)
@@ -305,16 +305,16 @@ def desenhar_previa(token, estado, campos, analise, erro=""):
         envio_html = (
             "<h3>Enviar ao CTA</h3><p class='suave'>Os botões abaixo ainda não gravam: "
             "abrem a tela de confirmação.</p><p><button class='principal' "
-            "formaction='/preparar' name='alvo' value='um'>Preparar envio do aluno "
-            "marcado</button> ")
+            "formaction='/preparar' name='alvo' value='marcados'>Preparar envio dos "
+            "marcados</button> ")
         if (str(importado["disciplina"].get("id")), importado["bimestre"]) in estado.liberadas:
             envio_html += ("<button formaction='/preparar' name='alvo' value='todos'>"
                            "Preparar envio da turma</button></p>")
         else:
             envio_html += (
-                "</p><p class='suave'>Marque um aluno na coluna “Enviar só este”. O envio da "
-                "turma é liberado depois que um aluno desta turma e período for enviado e "
-                "confirmado.</p>")
+                "</p><p class='suave'>No primeiro envio desta turma e período, marque um "
+                "aluno só na coluna “Enviar”. Depois de confirmado, você pode marcar vários "
+                "ou enviar a turma.</p>")
         conteudo += cartao(envio_html)
     corpo += "<form method='post' action='/previa'>%s</form>" % conteudo
     return corpo + "<p>%s</p>" % formulario(token, "/colunas", "← Trocar aba ou colunas")

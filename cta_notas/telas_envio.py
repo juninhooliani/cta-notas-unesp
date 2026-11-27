@@ -31,7 +31,7 @@ def _tabela(titulos, linhas):
 def _voltar_a_previa(token, campos):
     """Volta à prévia mantendo colunas e associações (descarta a confirmação)."""
     mantidos = {k: v for k, v in campos.items()
-                if k in ("nome", "nota", "faltas") or k.startswith("par_")}
+                if k in ("nome", "nota", "faltas") or k.startswith(("par_", "so_"))}
     return formulario(token, "/previa", "← Cancelar e voltar à prévia", mantidos)
 
 
@@ -51,10 +51,13 @@ def preparar(token, estado, campos):
 
     importado, dados = estado.importacao, analise["dados"]
     alvo = campos.get("alvo")
-    if alvo == "um":
-        linhas = [l for l in analise["pares"] if campos.get("so") == str(l)]
+    if alvo == "marcados":
+        linhas = sorted(l for l in analise["pares"] if campos.get("so_%d" % l))
         if not linhas:
-            return voltar("Marque, na coluna “Enviar só este”, um aluno associado.")
+            return voltar("Marque, na coluna “Enviar”, ao menos um aluno.")
+        if len(linhas) > 1 and chave_da_turma(importado) not in estado.liberadas:
+            return voltar("No primeiro envio desta turma e período, marque um aluno só. "
+                          "Depois de confirmado, você pode marcar vários.")
     elif alvo == "todos":
         if chave_da_turma(importado) not in estado.liberadas:
             return voltar("Primeiro envie e confirme um único aluno desta turma e período.")
@@ -206,10 +209,12 @@ def gravar(token, estado, campos):
         if not divergencias and falha is None:
             corpo += ("<p class='ok'><b>Gravado e confirmado.</b> A releitura da turma "
                       "inteira confere: o que mudou e o que não devia mudar.</p>")
-            if pendente["alvo"] == "um":
-                estado.liberadas.add((str(disciplina.get("id")), bimestre))
-                corpo += ("<p>O envio da turma foi liberado para esta disciplina e período. "
-                          "Se quiser, confira antes também no site do CTA.</p>")
+            chave = (str(disciplina.get("id")), bimestre)
+            if chave not in estado.liberadas:
+                estado.liberadas.add(chave)
+                corpo += ("<p>O envio de vários alunos ou da turma foi liberado para esta "
+                          "disciplina e período. Se quiser, confira antes também no site do "
+                          "CTA.</p>")
         elif not divergencias:
             corpo += ("<p class='erro'>O CTA não confirmou o envio (%s), mas a releitura "
                       "mostra os valores esperados. Confira no site do CTA.</p>" % e(falha))

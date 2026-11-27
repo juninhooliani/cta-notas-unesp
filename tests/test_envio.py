@@ -96,7 +96,7 @@ class Pagina(unittest.TestCase):
         return self.post("/planilha", {}, partes, "multipart/form-data; boundary=x")
 
     def preparar(self, **extra):
-        return self.post("/preparar", dict(COLUNAS, **dict({"alvo": "um", "so": "8"}, **extra)))
+        return self.post("/preparar", dict(COLUNAS, **dict({"alvo": "marcados", "so_8": "sim"}, **extra)))
 
     def codigo(self, tela):
         return re.search(r"name='codigo' value='([^']+)'", tela).group(1)
@@ -112,7 +112,8 @@ class Pagina(unittest.TestCase):
     def test_previa_e_confirmacao_nao_gravam(self):
         previa = self.post("/previa", COLUNAS)
         self.assertIn("<b>7,26</b> <small>(arredondada de 7,255)", previa)
-        self.assertIn("Preparar envio do aluno marcado", previa)
+        self.assertIn("Preparar envio dos marcados", previa)
+        self.assertIn("type='checkbox' name='so_8'", previa)
         self.assertNotIn("Preparar envio da turma", previa)
         tela = self.preparar()
         self.assertIn("Nada foi enviado ainda", tela)
@@ -124,7 +125,8 @@ class Pagina(unittest.TestCase):
 
     def test_turma_bloqueada_ate_confirmar_um(self):
         self.assertIn("Primeiro envie", self.preparar(alvo="todos"))
-        self.assertIn("Marque", self.preparar(so=""))
+        self.assertIn("Marque", self.preparar(so_8=""))
+        self.assertIn("marque um aluno só", self.preparar(so_9="sim"))
         self.assertNotIn("name='codigo'", self.preparar(alvo="todos"))
 
     def test_um_aluno_depois_a_turma(self):
@@ -142,6 +144,22 @@ class Pagina(unittest.TestCase):
         self.assertIn("Gravado e confirmado", self.gravar(tela))
         self.assertEqual(self.aluno(1), (6.0, 1, OUTRO["ficha"]))
         self.assertEqual(len(self.falso.gravacoes), 2)
+
+    def test_varios_marcados_depois_do_primeiro(self):
+        self.app.estado.liberadas.add(("1", 1))
+        tela = self.preparar(so_9="sim")
+        self.assertIn("2 aluno(s) terão alteração", tela)
+        self.assertIn("name='so_9' value='sim'", tela)  # a volta mantém a marcação
+        self.assertIn("Gravado e confirmado", self.gravar(tela))
+        self.assertEqual((self.aluno(0)[:2], self.aluno(1)[:2]), ((7.26, 4), (6.0, 1)))
+        self.assertEqual(len(self.falso.gravacoes), 1)  # uma gravação para os dois
+
+    def test_so_os_marcados_mudam(self):
+        self.app.estado.liberadas.add(("1", 1))
+        self.assertIn("Gravado e confirmado",
+                      self.gravar(self.preparar(so_8="", so_9="sim")))
+        self.assertEqual(self.aluno(0)[:2], (cta_falso.ALUNO["nota"], cta_falso.ALUNO["faltas"]))
+        self.assertEqual(self.aluno(1)[:2], (6.0, 1))
 
     def test_repetir_a_confirmacao_nao_reenvia(self):
         tela = self.preparar()

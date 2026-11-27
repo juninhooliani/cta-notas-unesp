@@ -23,7 +23,7 @@ Ao abrir, aparece uma janela preta e a página do programa no navegador. Deixe a
 3. Baixe sua planilha como `.xlsx`, escolha disciplina e período e arraste o arquivo para a área tracejada.
 4. Confirme a aba e as colunas de nome, nota e faltas.
 5. Revise a prévia. A prévia não grava nada.
-6. Para enviar, marque um aluno em "Enviar só este", abra a confirmação, confira, marque a autorização e clique em "Gravar no CTA". Depois de um aluno confirmado, o envio da turma é liberado para aquela disciplina e período.
+6. Para enviar, marque os alunos na coluna "Enviar", clique em "Preparar envio dos marcados", confira, marque a autorização e clique em "Gravar no CTA". No primeiro envio de cada disciplina e período, marque um aluno só; depois de confirmado, você pode marcar vários ou enviar a turma.
 
 Ao terminar, clique em **Sair** e feche a janela preta.
 
