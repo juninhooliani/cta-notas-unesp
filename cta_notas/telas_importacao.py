@@ -306,15 +306,8 @@ def desenhar_previa(token, estado, campos, analise, erro=""):
             "<h3>Enviar ao CTA</h3><p class='suave'>Os botões abaixo ainda não gravam: "
             "abrem a tela de confirmação.</p><p><button class='principal' "
             "formaction='/preparar' name='alvo' value='marcados'>Preparar envio dos "
-            "marcados</button> ")
-        if (str(importado["disciplina"].get("id")), importado["bimestre"]) in estado.liberadas:
-            envio_html += ("<button formaction='/preparar' name='alvo' value='todos'>"
-                           "Preparar envio da turma</button></p>")
-        else:
-            envio_html += (
-                "</p><p class='suave'>No primeiro envio desta turma e período, marque um "
-                "aluno só na coluna “Enviar”. Depois de confirmado, você pode marcar vários "
-                "ou enviar a turma.</p>")
+            "marcados</button> <button formaction='/preparar' name='alvo' "
+            "value='todos'>Atualizar tudo (%d)</button></p>" % com_mudanca)
         conteudo += cartao(envio_html)
     corpo += "<form method='post' action='/previa'>%s</form>" % conteudo
     return corpo + "<p>%s</p>" % formulario(token, "/colunas", "← Trocar aba ou colunas")

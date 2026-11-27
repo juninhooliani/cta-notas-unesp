@@ -48,7 +48,6 @@ class Estado:
         self.importacao = None  # planilha aberta, só em memória
         self.pendente = None  # envio aguardando confirmação
         self.ultimo = None  # (código, resultado) do último envio
-        self.liberadas = set()  # (disciplina, período) com um aluno confirmado
 
 
 class Pagina(BaseHTTPRequestHandler):

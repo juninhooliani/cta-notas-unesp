@@ -114,7 +114,7 @@ class Pagina(unittest.TestCase):
         self.assertIn("<b>7,26</b> <small>(arredondada de 7,255)", previa)
         self.assertIn("Preparar envio dos marcados", previa)
         self.assertIn("type='checkbox' name='so_8'", previa)
-        self.assertNotIn("Preparar envio da turma", previa)
+        self.assertIn("Atualizar tudo (2)", previa)
         tela = self.preparar()
         self.assertIn("Nada foi enviado ainda", tela)
         self.assertNotIn("S3ND", self.falso.acoes)
@@ -123,11 +123,17 @@ class Pagina(unittest.TestCase):
         self.assertIn("não vale mais", self.gravar(tela))
         self.assertNotIn("S3ND", self.falso.acoes)
 
-    def test_turma_bloqueada_ate_confirmar_um(self):
-        self.assertIn("Primeiro envie", self.preparar(alvo="todos"))
+    def test_sem_marcar_ninguem(self):
         self.assertIn("Marque", self.preparar(so_8=""))
-        self.assertIn("marque um aluno só", self.preparar(so_9="sim"))
-        self.assertNotIn("name='codigo'", self.preparar(alvo="todos"))
+        self.assertEqual(self.falso.gravacoes, [])
+
+    def test_atualizar_tudo_de_primeira(self):
+        tela = self.preparar(alvo="todos", so_8="")
+        self.assertIn("2 aluno(s) terão alteração", tela)
+        self.assertEqual(self.falso.gravacoes, [])
+        self.assertIn("Gravado e confirmado", self.gravar(tela))
+        self.assertEqual((self.aluno(0)[:2], self.aluno(1)[:2]), ((7.26, 4), (6.0, 1)))
+        self.assertEqual(len(self.falso.gravacoes), 1)
 
     def test_um_aluno_depois_a_turma(self):
         resultado = self.gravar(self.preparar())
@@ -145,8 +151,7 @@ class Pagina(unittest.TestCase):
         self.assertEqual(self.aluno(1), (6.0, 1, OUTRO["ficha"]))
         self.assertEqual(len(self.falso.gravacoes), 2)
 
-    def test_varios_marcados_depois_do_primeiro(self):
-        self.app.estado.liberadas.add(("1", 1))
+    def test_varios_marcados_de_primeira(self):
         tela = self.preparar(so_9="sim")
         self.assertIn("2 aluno(s) terão alteração", tela)
         self.assertIn("name='so_9' value='sim'", tela)  # a volta mantém a marcação
@@ -155,7 +160,6 @@ class Pagina(unittest.TestCase):
         self.assertEqual(len(self.falso.gravacoes), 1)  # uma gravação para os dois
 
     def test_so_os_marcados_mudam(self):
-        self.app.estado.liberadas.add(("1", 1))
         self.assertIn("Gravado e confirmado",
                       self.gravar(self.preparar(so_8="", so_9="sim")))
         self.assertEqual(self.aluno(0)[:2], (cta_falso.ALUNO["nota"], cta_falso.ALUNO["faltas"]))
@@ -194,7 +198,6 @@ class Pagina(unittest.TestCase):
         resultado = self.gravar(self.preparar())
         self.assertNotIn("Gravado e confirmado", resultado)
         self.assertEqual(len(self.falso.gravacoes), 1)  # nunca repete
-        self.assertEqual(self.app.estado.liberadas, set())
         return resultado
 
     def test_recusado(self):

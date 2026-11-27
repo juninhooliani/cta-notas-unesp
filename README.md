@@ -4,7 +4,7 @@ Programa para professores conferirem uma planilha de notas e faltas e enviarem o
 
 > Projeto independente, **sem vínculo oficial com a UNESP**. Sem garantia: confira sempre o resultado no site do CTA.
 >
-> A consulta e a conferência da planilha foram verificadas no CTA real. **O envio (gravação) só foi testado com um CTA simulado.** No primeiro uso, envie um aluno e confira no site antes de enviar a turma.
+> A consulta e a conferência da planilha foram verificadas no CTA real. **O envio (gravação) só foi testado com um CTA simulado.** No primeiro uso, é recomendável enviar um aluno e conferir no site antes de atualizar a turma.
 
 ## Instalar (Windows 10 ou 11, 64 bits)
 
@@ -23,7 +23,7 @@ Ao abrir, aparece uma janela preta e a página do programa no navegador. Deixe a
 3. Baixe sua planilha como `.xlsx`, escolha disciplina e período e arraste o arquivo para a área tracejada.
 4. Confirme a aba e as colunas de nome, nota e faltas.
 5. Revise a prévia. A prévia não grava nada.
-6. Para enviar, marque os alunos na coluna "Enviar", clique em "Preparar envio dos marcados", confira, marque a autorização e clique em "Gravar no CTA". No primeiro envio de cada disciplina e período, marque um aluno só; depois de confirmado, você pode marcar vários ou enviar a turma.
+6. Para enviar, marque os alunos na coluna "Enviar" e clique em "Preparar envio dos marcados", ou clique em "Atualizar tudo". Confira, marque a autorização e clique em "Gravar no CTA".
 
 Ao terminar, clique em **Sair** e feche a janela preta.
 

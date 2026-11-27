@@ -13,10 +13,6 @@ ROTULOS = {"nota": "Nota", "faltas": "Faltas", "ficha": "Ficha individual",
            "dadas": "Aulas dadas"}
 
 
-def chave_da_turma(importado):
-    return (str(importado["disciplina"].get("id")), importado["bimestre"])
-
-
 def _valor(valor):
     return importacao.formatar(valor) if valor not in (None, "") else "(vazio)"
 
@@ -55,12 +51,7 @@ def preparar(token, estado, campos):
         linhas = sorted(l for l in analise["pares"] if campos.get("so_%d" % l))
         if not linhas:
             return voltar("Marque, na coluna “Enviar”, ao menos um aluno.")
-        if len(linhas) > 1 and chave_da_turma(importado) not in estado.liberadas:
-            return voltar("No primeiro envio desta turma e período, marque um aluno só. "
-                          "Depois de confirmado, você pode marcar vários.")
     elif alvo == "todos":
-        if chave_da_turma(importado) not in estado.liberadas:
-            return voltar("Primeiro envie e confirme um único aluno desta turma e período.")
         linhas = sorted(analise["pares"])
     else:
         return voltar("Escolha o que enviar.")
@@ -107,7 +98,7 @@ def preparar(token, estado, campos):
     codigo = secrets.token_urlsafe(16)
     estado.pendente = {
         "codigo": codigo, "disciplina": importado["disciplina"],
-        "bimestre": importado["bimestre"], "alvo": alvo, "mudancas": mudancas,
+        "bimestre": importado["bimestre"], "mudancas": mudancas,
         "antes": antes,
     }
 
@@ -209,12 +200,6 @@ def gravar(token, estado, campos):
         if not divergencias and falha is None:
             corpo += ("<p class='ok'><b>Gravado e confirmado.</b> A releitura da turma "
                       "inteira confere: o que mudou e o que não devia mudar.</p>")
-            chave = (str(disciplina.get("id")), bimestre)
-            if chave not in estado.liberadas:
-                estado.liberadas.add(chave)
-                corpo += ("<p>O envio de vários alunos ou da turma foi liberado para esta "
-                          "disciplina e período. Se quiser, confira antes também no site do "
-                          "CTA.</p>")
         elif not divergencias:
             corpo += ("<p class='erro'>O CTA não confirmou o envio (%s), mas a releitura "
                       "mostra os valores esperados. Confira no site do CTA.</p>" % e(falha))
