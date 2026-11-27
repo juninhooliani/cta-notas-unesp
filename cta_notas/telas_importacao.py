@@ -3,37 +3,26 @@
 A prévia não grava; o envio está em telas_envio.py.
 """
 from . import envio, importacao, xlsx
-from .base_html import cartao, e, formulario, nome_periodo, passos
+from .base_html import (cartao, e, escolha_de_periodo, escolha_de_turma, formulario,
+                        nome_periodo, passos)
 from .cliente import ErroCTA, periodos_da_disciplina
 
 
 def painel_de_envio(token, disciplinas):
-    """Formulário de turma, período e arquivo, na tela inicial."""
+    """Formulário de turma, período e arquivo (início do envio)."""
     if not disciplinas:
         return ""
-    turmas = "".join(
-        "<label><input type='radio' name='disciplina' value='%d' required%s>"
-        "<span><b>%s</b><br><span class='suave'>%s %s · %s</span></span></label>"
-        % (i, " checked" if len(disciplinas) == 1 else "", e(d.get("nome")),
-           e(d.get("serieF")), e(d.get("turmaF")), e(d.get("ano")))
-        for i, d in enumerate(disciplinas)
-    )
-    periodos = "".join(
-        "<label><input type='radio' name='bimestre' value='%d' required>%s</label>"
-        % (p, nome_periodo(p)) for p in range(1, 6)
-    )
     return cartao(
         "<form method='post' action='/planilha' enctype='multipart/form-data'>"
-        "<input type='hidden' name='token' value='%s'>"
-        "<fieldset><legend>Qual turma?</legend><div class='opcoes'>%s</div></fieldset>"
-        "<fieldset><legend>Qual período?</legend><div class='opcoes'>%s</div></fieldset>"
-        "<fieldset><legend>Planilha de notas (.xlsx)</legend>"
+        "<input type='hidden' name='token' value='%s'>%s%s"
+        "<fieldset><legend>3. Planilha de notas (.xlsx)</legend>"
         "<input type='file' name='arquivo' accept='.xlsx' required "
         "aria-label='Planilha de notas'>"
         "<p class='suave'>Arraste o arquivo para dentro da área tracejada ou clique para "
         "escolher. No Google Planilhas: Arquivo → Fazer download → Microsoft Excel.</p>"
         "</fieldset><button class='principal'>Abrir planilha →</button></form>"
-        % (e(token), turmas, periodos)
+        % (e(token), escolha_de_turma(disciplinas, "1. Qual turma?"),
+           escolha_de_periodo("2. Qual período?"))
     )
 
 

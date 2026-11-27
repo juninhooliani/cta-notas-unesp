@@ -4,7 +4,7 @@ O único caminho até a gravação é o botão da tela de confirmação.
 """
 import secrets
 
-from . import envio, importacao, telas_importacao
+from . import envio, ficha, importacao, telas_importacao
 from .base_html import e, formulario, nome_periodo, passos
 from .cliente import ErroCTA
 
@@ -15,6 +15,10 @@ ROTULOS = {"nota": "Nota", "faltas": "Faltas", "ficha": "Ficha individual",
 
 def _valor(valor):
     return importacao.formatar(valor) if valor not in (None, "") else "(vazio)"
+
+
+def _mostrar(campo, valor):
+    return ficha.texto(valor) if campo == "ficha" else _valor(valor)
 
 
 def _tabela(titulos, linhas):
@@ -86,29 +90,40 @@ def preparar(token, estado, campos):
         return voltar("Não há nada a alterar nessa escolha.%s"
                       % (" Há campos com problema." if fora else ""))
 
-    antes = envio.foto(dados)
-    encerrado = antes["cabecalho"]["encerrado"]
-    data_atual = envio.data_valida(encerrado)
     try:
-        # ensaio da montagem: se a turma não puder ser reenviada, avisa já
-        envio.montar(dados, mudancas, encerrado if data_atual else "2000-01-01")
+        return confirmar(
+            token, estado, importado["disciplina"], importado["bimestre"], dados, mudancas,
+            tabela, fora=fora, avisos=analise["alertas"] + analise["avisos"],
+            cancelar=_voltar_a_previa(token, campos))
     except envio.ErroEnvio as erro_envio:
         return voltar("%s Nada foi enviado." % erro_envio)
 
+
+def confirmar(token, estado, disciplina, bimestre, dados, mudancas, tabela, cancelar,
+              fora=(), avisos=(), etapas=None, voltar=None):
+    """Tela de confirmação. Levanta ErroEnvio se a turma não puder ser reenviada.
+
+    `etapas` e `voltar` (botão para depois de gravar) mudam conforme a origem:
+    planilha, que é o padrão, ou edição na mão.
+    """
+    antes = envio.foto(dados)
+    encerrado = antes["cabecalho"]["encerrado"]
+    data_atual = envio.data_valida(encerrado)
+    # ensaio da montagem: se a turma não puder ser reenviada, avisa já
+    envio.montar(dados, mudancas, encerrado if data_atual else "2000-01-01")
+
     codigo = secrets.token_urlsafe(16)
     estado.pendente = {
-        "codigo": codigo, "disciplina": importado["disciplina"],
-        "bimestre": importado["bimestre"], "mudancas": mudancas,
-        "antes": antes,
+        "codigo": codigo, "disciplina": disciplina, "bimestre": bimestre,
+        "mudancas": mudancas, "antes": antes, "etapas": etapas, "voltar": voltar,
     }
 
-    d = importado["disciplina"]
-    corpo = passos(5) + "<h2>Confirmar envio — %s — %s %s — %s</h2>" % (
-        e(d.get("nome")), e(d.get("serieF")), e(d.get("turmaF")),
-        e(nome_periodo(importado["bimestre"])))
+    corpo = _passos_finais(etapas, "Conferir")
+    corpo += "<h2>Confirmar envio — %s — %s %s — %s</h2>" % (
+        e(disciplina.get("nome")), e(disciplina.get("serieF")), e(disciplina.get("turmaF")),
+        e(nome_periodo(bimestre)))
     corpo += "<p><b>Nada foi enviado ainda.</b> %d aluno(s) terão alteração:</p>" % len(mudancas)
     corpo += _tabela(("Aluno", "Campo", "No CTA agora", "Vai ficar", "Observação"), tabela)
-    avisos = analise["alertas"] + analise["avisos"]
     if avisos:
         corpo += "<div class='erro'><b>Atenção:</b>%s</div>" % _lista_de_itens(avisos)
     if fora:
@@ -137,7 +152,13 @@ def preparar(token, estado, campos):
         "style='display:inline'> Conferi e autorizo gravar no CTA</label></p>")
     corpo += formulario(estado.token, "/gravar", "Gravar no CTA", {"codigo": codigo},
                         conteudo, classe="gravar")
-    return corpo + "<p>%s</p>" % _voltar_a_previa(token, campos)
+    return corpo + "<p>%s</p>" % cancelar
+
+
+def _passos_finais(etapas, nome):
+    if etapas is None:
+        return passos(5)
+    return passos(etapas.index(nome) + 1, etapas)
 
 
 def gravar(token, estado, campos):
@@ -156,10 +177,11 @@ def gravar(token, estado, campos):
     estado.pendente = None  # vale para uma única tentativa
     disciplina, bimestre = pendente["disciplina"], pendente["bimestre"]
     antes, mudancas = pendente["antes"], pendente["mudancas"]
+    voltar = pendente["voltar"] or formulario(token, "/colunas", "Voltar à conferência")
 
     def nada(motivo):
         return ("<p class='erro'><b>Nada foi enviado.</b> %s</p><p>%s</p>"
-                % (e(motivo), formulario(token, "/colunas", "Voltar à conferência")))
+                % (e(motivo), voltar))
 
     try:
         # também deixa esta turma selecionada na sessão do CTA
@@ -187,7 +209,8 @@ def gravar(token, estado, campos):
     except (ErroCTA, envio.ErroEnvio) as erro:
         erro_releitura = str(erro)
 
-    corpo = passos(5) + "<h2>Resultado do envio — %s — %s</h2>" % (
+    corpo = _passos_finais(pendente["etapas"], "Gravar")
+    corpo += "<h2>Resultado do envio — %s — %s</h2>" % (
         e(disciplina.get("nome")), e(nome_periodo(bimestre)))
     alvo = envio.esperado(antes, mudancas, encerrado)
     if depois is None:
@@ -211,16 +234,16 @@ def gravar(token, estado, campos):
             corpo += "<p class='erro'><b>%s</b> %s</p>" % (e(resumo), e(falha or ""))
             corpo += _tabela(
                 ("Quem", "Campo", "Esperado", "Está no CTA"),
-                [(q, ROTULOS.get(c, c), _valor(x), _valor(y)) for q, c, x, y in divergencias])
+                [(q, ROTULOS.get(c, c), _mostrar(c, x), _mostrar(c, y))
+                 for q, c, x, y in divergencias])
     corpo += "<h3>Valores anteriores ao envio</h3><p>Guarde se precisar desfazer.</p>"
     corpo += _tabela(
         ("Aluno", "Campo", "Antes", "Enviado"),
-        [(antes["alunos"][i]["nome"], ROTULOS[c], _valor(antes["alunos"][i][c]), _valor(v))
+        [(antes["alunos"][i]["nome"], ROTULOS[c], _mostrar(c, antes["alunos"][i][c]), _mostrar(c, v))
          for i, alterados in mudancas.items() for c, v in alterados.items()])
     if encerrado != antes["cabecalho"]["encerrado"]:
         corpo += "<p>Encerrado em: antes %s, enviado %s.</p>" % (
             e(_valor(antes["cabecalho"]["encerrado"])), e(encerrado))
-    corpo += "<p>%s</p><p><a href='/'>Início</a></p>" % formulario(
-        token, "/colunas", "Voltar à conferência")
+    corpo += "<p>%s</p><p><a href='/'>Início</a></p>" % voltar
     estado.ultimo = (codigo, corpo)
     return corpo

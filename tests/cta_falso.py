@@ -2,6 +2,7 @@
 import copy
 import json
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -27,6 +28,8 @@ class _Falso(BaseHTTPRequestHandler):
         p = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
         acao = p.get("ACT10N")
         self.server.acoes.append(acao)
+        if acao == "N0TAS":
+            time.sleep(self.server.atraso)
         if self.server.corpo_fixo is not None:
             return self._enviar(self.server.corpo_fixo)
         logado = "sessao=ok" in self.headers.get("Cookie", "")
@@ -84,6 +87,7 @@ def criar_falso():
     servidor = ThreadingHTTPServer(("127.0.0.1", 0), _Falso)
     servidor.acoes, servidor.falhar, servidor.corpo_fixo = [], set(), None
     servidor.alunos = [copy.deepcopy(ALUNO)]
+    servidor.atraso = 0  # segundos por consulta, para simular o CTA lento
     servidor.cabecalho = {"encerrado": "2026-04-30", "previstas": 17, "dadas": 16}
     servidor.selecionada, servidor.gravacoes, servidor.modo_envio = False, [], None
     servidor.url = "http://127.0.0.1:%d/cta/DocenteController" % servidor.server_address[1]

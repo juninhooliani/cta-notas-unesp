@@ -1,6 +1,6 @@
 # Notas CTA
 
-Programa para professores conferirem uma planilha de notas e faltas e enviarem os valores ao sistema CTA. Roda no próprio computador.
+Programa para professores enviarem notas e faltas de uma planilha ao sistema CTA, consultarem as turmas e alterarem valores na mão. Roda no próprio computador.
 
 > Projeto independente, **sem vínculo oficial com a UNESP**. Sem garantia: confira sempre o resultado no site do CTA.
 >
@@ -22,17 +22,29 @@ Ao abrir, aparece uma janela preta e a página do programa no navegador. Deixe a
 
 1. **Só na primeira vez:** abra o CTA no navegador, como de costume, copie o endereço da barra e cole no programa. O manual mostra onde achar o endereço na planilha.
 2. Entre com seu usuário e senha do CTA.
-3. Baixe sua planilha como `.xlsx`, escolha disciplina e período e arraste o arquivo para a área tracejada.
-4. Confirme a aba e as colunas de nome, nota e faltas.
-5. Revise a prévia. A prévia não grava nada.
-6. Para enviar, marque os alunos na coluna "Enviar" e clique em "Preparar envio dos marcados", ou clique em "Atualizar tudo". Confira, marque a autorização e clique em "Gravar no CTA".
+3. Na tela inicial, escolha **Enviar notas e faltas**.
+4. Baixe sua planilha como `.xlsx`, escolha disciplina e período e arraste o arquivo para a área tracejada.
+5. Confirme a aba e as colunas de nome, nota e faltas.
+6. Revise a prévia. A prévia não grava nada.
+7. Para enviar, marque os alunos na coluna "Enviar" e clique em "Preparar envio dos marcados", ou clique em "Atualizar tudo". Confira, marque a autorização e clique em "Gravar no CTA".
 
-Ao terminar, clique em **Sair** e feche a janela preta.
+Sobre o envio:
 
 - Notas são arredondadas para duas casas (7,255 vira 7,26).
 - Célula de nota ou falta em branco mantém o valor do CTA.
 - O CTA grava a turma inteira de uma vez: os demais valores são reenviados como estão.
 - O resultado não é salvo em arquivo. Guarde a tela se quiser os valores anteriores.
+
+### Consultar e alterar sem planilha
+
+- **Consultar turma e alunos** mostra notas, faltas e ficha de cada turma e o relatório de cada aluno, com todos os períodos da disciplina.
+- As buscas filtram enquanto você digita, com ou sem acento.
+- Marque alunos (ou abra a turma toda) para alterar notas, faltas e ficha na mão. Um item da ficha pode ser atribuído de uma vez aos alunos que você marcar.
+- Nada é gravado sem a conferência e a sua autorização.
+- Na ficha individual, **só a coluna "Não faz tarefas" foi conferida contra o site**. Ao gravar outro item, confira no CTA se ele caiu na coluna certa.
+- A alteração na mão e a ficha ainda foram testadas apenas com um CTA simulado.
+
+Ao terminar, clique em **Sair** e feche a janela preta.
 
 ## Segurança
 

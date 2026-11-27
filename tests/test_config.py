@@ -62,7 +62,7 @@ class TestTela(unittest.TestCase):
         pagina = self.pedir("/endereco", endereco=self.falso.url)
         self.assertIn("A senha será enviada para <b>127.0.0.1:", pagina)
         pagina = self.pedir("/entrar", usuario=cta_falso.USUARIO, senha=cta_falso.SENHA)
-        self.assertIn("Disciplina Fictícia", pagina)
+        self.assertIn("O que você quer fazer?", pagina)
         with open(self.arquivo, encoding="utf-8") as salvo:
             conteudo = salvo.read()
         self.assertNotIn(cta_falso.SENHA, conteudo)

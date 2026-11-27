@@ -1,4 +1,4 @@
-"""CSS da página. Sem JavaScript e sem recursos externos (ver CSP em web.py).
+"""CSS da página. Sem recursos externos; o único script é o da busca (busca.py).
 
 A área de arrastar é o próprio campo de arquivo, ampliado: o navegador já
 aceita soltar o arquivo sobre ele.
@@ -54,4 +54,52 @@ input[type=file]::file-selector-button{font:inherit;padding:7px 16px;margin-righ
 .campos select{display:block;width:100%;margin-top:4px}
 summary{cursor:pointer;font-weight:600}
 details[open] summary{margin-bottom:10px}
+.caminhos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.caminho{display:flex;flex-direction:column;align-items:flex-start}
+.caminho .roteiro{padding-left:20px;margin:4px 0 16px;flex:1}
+.caminho .roteiro li{margin-bottom:4px}
+.periodos{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.periodos .escolhido{padding:7px 16px;border-radius:7px;background:#14335c;color:#fff;border:1px solid #14335c}
+.indicadores{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.indicadores div{background:#fff;border:1px solid #dde2ec;border-radius:10px;padding:10px 16px;min-width:130px}
+.indicadores span{display:block;font-size:13px;color:#5b6579}
+.indicadores b{font-size:20px}
+.etiquetas{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}
+.etiquetas li{background:#fff1cc;border:1px solid #e3c366;border-radius:12px;padding:1px 9px;font-size:13px}
+.nome{font-size:22px;margin:16px 0 0}
+[hidden]{display:none!important}
+.atribuir{display:none;margin:0 0 14px}
+.atribuir summary{display:inline-block;padding:7px 16px;border-radius:7px;border:1px solid #1b5fbd;color:#1b5fbd;background:#eaf1fd}
+form:has(input.alvo:checked) .atribuir{display:block}
+form:has(input.alvo:checked) .sem-marcados{display:none}
+input.busca{display:block;width:100%;max-width:620px;padding:8px;margin:4px 0 10px;border:1px solid #b8c1d3;border-radius:7px;font:inherit}
+.lista-turmas{max-width:620px;max-height:300px;overflow:auto;border:1px solid #dde2ec;border-radius:8px}
+.lista-turmas label{display:flex;gap:9px;align-items:center;padding:8px 12px;border-bottom:1px solid #e3e7ef;cursor:pointer}
+.lista-turmas label:hover,.lista-turmas label:has(input:checked){background:#eaf1fd}
+.lista-turmas p{padding:0 12px}
+.itens{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 14px;margin:6px 0 10px}
+.itens label{display:flex;gap:7px;align-items:flex-start;font-weight:400;font-size:14px}
+td details summary{font-size:13px;margin-top:4px}
+h4{font-size:15px;margin:14px 0 2px}
+.turma-linha{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #e3e7ef}
+.turma-linha span{min-width:90px;margin-right:auto}
+.turma-linha button{padding:4px 11px;font-size:14px}
+.turma-linha button:hover{border-color:#1b5fbd;background:#eaf1fd}
+form.aluno{display:inline}
+form.aluno button{border:0;background:none;padding:0;color:#1b5fbd;text-decoration:underline;text-align:left}
+.navegacao{display:flex;flex-wrap:wrap;gap:6px}
+.navegacao span{margin-right:auto}
+tr.atual th,tr.atual td{background:#eaf1fd}
+.andamento{color:#1b5fbd;font-weight:600}
+td input[type=text]{width:90px;margin:0;padding:5px 8px}
+@media print{
+body{background:#fff}
+form.aluno button{color:#000;text-decoration:none}
+header,footer,.passos,.sem-impressao,.periodos{display:none}
+main{max-width:none;padding:0}
+.cartao{border:0;padding:0}
+.rolagem{overflow:visible}
+tr{break-inside:avoid}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 """

@@ -6,7 +6,7 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import config, telas_envio, telas_importacao
+from . import busca, config, telas_consulta, telas_edicao, telas_envio, telas_importacao
 from .base_html import cartao, e, formulario, nome_periodo, passos
 from .cliente import ClienteCTA, ErroCTA, periodos_da_disciplina
 from .estilo import ESTILO
@@ -15,6 +15,8 @@ from .xlsx import ErroPlanilha
 
 LIMITE_FORMULARIO = 100 * 1024
 LIMITE_ARQUIVO = 10 * 1024 * 1024
+# Fora destes caminhos a leitura guardada é descartada (envio, entrada, saída).
+CAMINHOS_DE_CONSULTA = ("/inicio", "/consultar-turmas", "/consultar", "/aluno")
 
 def ler_multipart(tipo, corpo):
     """Devolve (campos de texto, (nome do arquivo, bytes) ou None)."""
@@ -48,6 +50,7 @@ class Estado:
         self.importacao = None  # planilha aberta, só em memória
         self.pendente = None  # envio aguardando confirmação
         self.ultimo = None  # (código, resultado) do último envio
+        self.consultas = {}  # (turma, período): leitura guardada para as telas de consulta
 
 
 class Pagina(BaseHTTPRequestHandler):
@@ -59,31 +62,50 @@ class Pagina(BaseHTTPRequestHandler):
         return self.headers.get("Host") in ("127.0.0.1:%d" % porta, "localhost:%d" % porta)
 
     def _responder(self, corpo, codigo=200):
+        """`corpo` é o HTML pronto ou um gerador, enviado à medida que fica pronto."""
         conta = self.server.estado.conta
         quem = ""
         if conta is not None and codigo == 200:
             quem = "<span>%s</span>%s" % (
                 e(conta.get("nome")), self._formulario("/sair", "Sair"))
-        pagina = (
+        inicio = (
             "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<title>Notas CTA</title><style>%s</style></head><body>"
             "<header><div><h1><a href='/' style='color:inherit;text-decoration:none'>"
-            "Notas CTA</a></h1>%s</div></header><main>%s</main>"
-            "<footer>Nada é gravado no CTA sem a sua confirmação na tela de envio.</footer>"
-            "</body></html>" % (ESTILO, quem, corpo)
-        ).encode("utf-8")
+            "Notas CTA</a></h1>%s</div></header><main>" % (ESTILO, quem)
+        )
+        fim = (
+            "</main><footer>Nada é gravado no CTA sem a sua confirmação na tela de envio."
+            "</footer><script>%s</script></body></html>" % busca.SCRIPT
+        )
+        pagina = (inicio + corpo + fim).encode("utf-8") if isinstance(corpo, str) else None
+        try:
+            self._cabecalhos(codigo, None if pagina is None else len(pagina))
+            if pagina is not None:
+                self.wfile.write(pagina)
+                return
+            # sem Content-Length: o fim da página é o fechamento da conexão
+            self.wfile.write(inicio.encode("utf-8"))
+            for parte in corpo:
+                self.wfile.write(parte.encode("utf-8"))
+            self.wfile.write(fim.encode("utf-8"))
+        except ConnectionError:
+            pass  # o navegador desistiu desta página (outro clique, aba fechada)
+
+    def _cabecalhos(self, codigo, tamanho):
         self.send_response(codigo)
         self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(pagina)))
+        if tamanho is not None:
+            self.send_header("Content-Length", str(tamanho))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+            "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+            "script-src '%s'" % busca.RESUMO,
         )
         self.end_headers()
-        self.wfile.write(pagina)
 
     # ---- trechos de página ----
 
@@ -129,57 +151,67 @@ class Pagina(BaseHTTPRequestHandler):
                       "interceptada na rede. Evite Wi-Fi público ou compartilhado.")
         return "<p class='suave'>%s</p>" % texto
 
-    def _tela_disciplinas(self, erro=""):
-        conta = self.server.estado.conta
-        aviso = ("<p class='erro'>%s</p>" % e(erro)) if erro else ""
-        if not conta["disciplinas"]:
-            return aviso + cartao("<p>O login não retornou nenhuma disciplina.</p>")
-        linhas = []
-        for indice, d in enumerate(conta["disciplinas"]):
-            botoes = " ".join(
-                self._formulario(
-                    "/consultar", nome_periodo(p), {"disciplina": indice, "bimestre": p}
-                )
-                for p in periodos_da_disciplina(d)
-            )
-            linhas.append(
-                "<tr><td>%s</td><td>%s %s</td><td>%s</td><td>%s</td></tr>"
-                % (e(d.get("nome")), e(d.get("serieF")), e(d.get("turmaF")),
-                   e(d.get("ano")), botoes)
-            )
-        consulta = (
-            "<details><summary>Só consultar o CTA, sem planilha</summary>"
-            "<div class='rolagem'><table><tr><th>Disciplina</th><th>Série/turma</th>"
-            "<th>Ano</th><th>Consultar</th></tr>%s</table></div>"
-            "<p class='suave'>%s Consulta todas as disciplinas e períodos, um por vez, e "
-            "mostra só os nomes e tipos dos campos.</p></details>"
-            % ("".join(linhas), self._formulario("/inventario", "Gerar inventário")))
-        return (
-            passos(2) + aviso
-            + telas_importacao.painel_de_envio(self.server.estado.token, conta["disciplinas"])
-            + cartao(consulta)
-        )
+    def _tela_inicio(self, erro=""):
+        estado = self.server.estado
+        if not estado.conta["disciplinas"]:
+            return (("<p class='erro'>%s</p>" % e(erro)) if erro else "") + cartao(
+                "<p>O login não retornou nenhuma disciplina.</p>")
+        return telas_consulta.tela_inicio(estado.token, erro)
 
-    def _tela_turma(self, disciplina, bimestre, dados):
-        cabecalho = "".join(
-            "<tr><th>%s</th><td>%s</td></tr>" % (e(k), e(v))
-            for k, v in dados.items() if k not in ("alunos", "status")
-        )
-        colunas = []
-        for aluno in dados["alunos"]:
-            colunas += [c for c in aluno if c not in colunas]
-        linhas = "".join(
-            "<tr>%s</tr>" % "".join("<td>%s</td>" % e(a.get(c)) for c in colunas)
-            for a in dados["alunos"]
-        )
+    def _tela_envio(self, erro=""):
+        """Primeiro passo do envio: turma, período e planilha."""
+        estado = self.server.estado
+        if not estado.conta["disciplinas"]:
+            return self._tela_inicio(erro)
+        aviso = ("<p class='erro'>%s</p>" % e(erro)) if erro else ""
         return (
-            "<p><a href='/'>Voltar</a></p><h2>%s — %s %s — %s</h2>"
-            "<p>Confira abaixo se o cabeçalho devolvido pelo CTA é o da turma pedida.</p>"
-            "<table>%s</table><p>%d aluno(s).</p><table><tr>%s</tr>%s</table>"
-            % (e(disciplina.get("nome")), e(disciplina.get("serieF")),
-               e(disciplina.get("turmaF")), e(nome_periodo(bimestre)), cabecalho,
-               len(dados["alunos"]), "".join("<th>%s</th>" % e(c) for c in colunas), linhas)
-        )
+            passos(2) + aviso + "<p>%s</p>" % self._formulario("/inicio", "← Início")
+            + telas_importacao.painel_de_envio(estado.token, estado.conta["disciplinas"]))
+
+    def _tela_escolha(self, erro=""):
+        estado = self.server.estado
+        if not estado.conta["disciplinas"]:
+            return self._tela_inicio(erro)
+        return telas_consulta.tela_escolha(estado.token, estado.conta["disciplinas"], erro)
+
+    def _turma_escolhida(self, campos):
+        """(índice, disciplina, período) válidos, ou None."""
+        try:
+            indice = int(campos["disciplina"])
+            bimestre = int(campos["bimestre"])
+            if indice < 0:
+                raise IndexError
+            disciplina = self.server.estado.conta["disciplinas"][indice]
+            if bimestre not in periodos_da_disciplina(disciplina):
+                raise ValueError
+        except (KeyError, ValueError, IndexError):
+            return None
+        return indice, disciplina, bimestre
+
+    def _edicao(self, campos):
+        """Alteração na mão: tela de digitação ou confirmação. Só consulta."""
+        escolha = self._turma_escolhida(campos)
+        if escolha is None:
+            return self._tela_escolha("Escolha a turma e um período válido para ela.")
+        acao = telas_edicao.editar if self.path == "/alterar" else telas_edicao.preparar
+        return acao(self.server.estado, *escolha, campos)
+
+    def _consulta(self, campos):
+        """Turma ou relatório de um aluno. Só leitura."""
+        estado = self.server.estado
+        escolha = self._turma_escolhida(campos)
+        if escolha is None:
+            return self._tela_escolha("Escolha a turma e um período válido para ela.")
+        indice, disciplina, bimestre = escolha
+        if campos.get("atualizar"):
+            telas_consulta.esquecer(estado, indice)
+        try:
+            if self.path == "/aluno":
+                return telas_consulta.tela_relatorio(
+                    estado, indice, disciplina, bimestre, campos.get("aluno", ""))
+            return telas_consulta.tela_turma(estado, indice, disciplina, bimestre)
+        except ErroCTA as erro:
+            return self._tela_escolha(str(erro))
 
     def _tela_inventario(self):
         estado = self.server.estado
@@ -222,7 +254,7 @@ class Pagina(BaseHTTPRequestHandler):
             for nivel, quantidade, linhas in inventario.resumo()
         )
         return (
-            "<p><a href='/'>Voltar</a></p><h2>Inventário</h2>%s<table><tr><th>Disciplina</th>"
+            "<p><a href='/'>Voltar ao início</a></p><h2>Inventário</h2>%s<table><tr><th>Disciplina</th>"
             "<th>Período</th><th>Resultado</th></tr>%s</table>%s"
             % (resumo, "".join(resultados), niveis)
         )
@@ -238,7 +270,7 @@ class Pagina(BaseHTTPRequestHandler):
             if self.server.estado.conta is None:
                 corpo = self._tela_login()
             else:
-                corpo = self._tela_disciplinas()
+                corpo = self._tela_inicio()
         self._responder(corpo)
 
     def do_POST(self):
@@ -268,6 +300,8 @@ class Pagina(BaseHTTPRequestHandler):
             )
         with estado.trava:
             corpo = self._executar(campos, arquivo)
+            if not isinstance(corpo, str):
+                return self._responder(corpo)  # ainda consulta enquanto envia
         self._responder(corpo)
 
     def _salvar_endereco(self, texto):
@@ -303,7 +337,7 @@ class Pagina(BaseHTTPRequestHandler):
             except ErroCTA as erro:
                 return self._tela_login(str(erro))
             estado.cliente, estado.conta = cliente, conta
-            return self._tela_disciplinas()
+            return self._tela_inicio()
         if estado.conta is None:
             return self._tela_login("Entre novamente.")
         if self.path == "/sair":
@@ -314,36 +348,34 @@ class Pagina(BaseHTTPRequestHandler):
                 aviso = "Sessão local encerrada, mas o logout no CTA falhou: %s" % erro
             estado.limpar()
             return self._tela_login(aviso)
-        if self.path == "/consultar":
-            try:
-                indice = int(campos["disciplina"])
-                bimestre = int(campos["bimestre"])
-                if indice < 0:
-                    raise IndexError
-                disciplina = estado.conta["disciplinas"][indice]
-            except (KeyError, ValueError, IndexError):
-                return self._tela_disciplinas("Escolha inválida.")
-            try:
-                dados = estado.cliente.consultar(disciplina, bimestre)
-            except ErroCTA as erro:
-                return self._tela_disciplinas(str(erro))
-            return self._tela_turma(disciplina, bimestre, dados)
         if self.path == "/inventario":
             return self._tela_inventario()
         if self.path == "/gravar":
             return telas_envio.gravar(estado.token, estado, campos)
         # qualquer outra ação descarta a confirmação que estava aberta
         estado.pendente = None
+        if self.path not in CAMINHOS_DE_CONSULTA:
+            estado.consultas.clear()
+        if self.path == "/inicio":
+            return self._tela_inicio()
+        if self.path == "/enviar-notas":
+            return self._tela_envio()
+        if self.path == "/consultar-turmas":
+            return self._tela_escolha()
+        if self.path in ("/consultar", "/aluno"):
+            return self._consulta(campos)
+        if self.path in ("/alterar", "/preparar-manual"):
+            return self._edicao(campos)
         if self.path == "/planilha":
             estado.importacao = None
             try:
                 telas_importacao.abrir(estado, campos, arquivo)
             except ErroPlanilha as erro:
-                return self._tela_disciplinas(str(erro))
+                return self._tela_envio(str(erro))
             return telas_importacao.tela_colunas(estado.token, estado)
         if self.path in ("/aba", "/colunas", "/previa", "/preparar"):
             if estado.importacao is None:
-                return self._tela_disciplinas("Abra a planilha novamente.")
+                return self._tela_envio("Abra a planilha novamente.")
             if self.path == "/previa":
                 return telas_importacao.tela_previa(estado.token, estado, campos)
             if self.path == "/preparar":
@@ -351,7 +383,7 @@ class Pagina(BaseHTTPRequestHandler):
             if self.path == "/aba":
                 telas_importacao.escolher_aba(estado, campos)
             return telas_importacao.tela_colunas(estado.token, estado)
-        return self._tela_disciplinas("Ação desconhecida.")
+        return self._tela_inicio("Ação desconhecida.")
 
 
 def criar_servidor(url_cta=None, porta=0, arquivo_config=None):

@@ -103,7 +103,7 @@ def _numero(valor):
 def montar(dados, mudancas, encerrado):
     """Parâmetros do S3ND, na ordem do site: a turma inteira.
 
-    mudancas = {id em texto: {"nota": v, "faltas": v}}. O que não estiver ali
+    mudancas = {id em texto: {"nota": v, "faltas": v, "ficha": "0…1"}}. O que não estiver ali
     é reenviado como o CTA acabou de devolver. Qualquer dado fora do formato
     esperado impede o envio.
     """
@@ -122,7 +122,7 @@ def montar(dados, mudancas, encerrado):
         chave = str(identificador)
         vistos.add(chave)
         novo = dict(aluno, **mudancas.get(chave, {}))
-        ficha = aluno.get("ficha")
+        ficha = novo.get("ficha")
         if not (_nota_valida(novo.get("nota")) and _inteiro(novo.get("faltas"))
                 and isinstance(ficha, str) and len(ficha) == POSICOES_DA_FICHA
                 and set(ficha) <= {"0", "1"}):

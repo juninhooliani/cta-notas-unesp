@@ -96,7 +96,7 @@ class TestPagina(Base):
 
     def test_fluxo_escapa_nomes_e_nao_devolve_senha(self):
         pagina = self.entrar()
-        self.assertIn("Disciplina Fictícia", pagina)
+        self.assertIn("O que você quer fazer?", pagina)
         self.assertNotIn(cta_falso.SENHA, pagina)
         turma = self.abrir("/consultar", {"disciplina": 0, "bimestre": 4})
         self.assertIn("Aluno &lt;Fictício&gt;", turma)

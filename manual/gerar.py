@@ -35,10 +35,12 @@ LARGURA = 900
 
 cta_falso.DISCIPLINA.update(nome="Disciplina Exemplo")
 ALUNOS = [
-    dict(cta_falso.ALUNO, nome="Ana Exemplo", nota=7.5, faltas=2),
+    dict(cta_falso.ALUNO, nome="Ana Exemplo", nota=7.5, faltas=2,
+         ficha="0000000000000"),
     dict(cta_falso.ALUNO, id=202, ordem=2, nome="Bruno Exemplo", nota=0.0, faltas=0,
          ficha="1000000000001"),
-    dict(cta_falso.ALUNO, id=303, ordem=3, nome="Carla Exemplo", nota=8.0, faltas=1),
+    dict(cta_falso.ALUNO, id=303, ordem=3, nome="Carla Exemplo", nota=8.0, faltas=1,
+         ficha="0000000000000"),
 ]
 CELULAS = {
     "A3": "Disciplina:", "D3": "Série:", "H3": "Ano:", "L3": "Bimestre:",
@@ -73,8 +75,9 @@ def telas_do_programa():
     app.estado.url_cta = "https://%s" % OCULTO
     telas["login"] = pedir("/")
     app.estado.url_cta = falso.url
-    telas["planilha"] = pedir("/entrar", {"usuario": cta_falso.USUARIO,
-                                          "senha": cta_falso.SENHA})
+    telas["inicio"] = pedir("/entrar", {"usuario": cta_falso.USUARIO,
+                                        "senha": cta_falso.SENHA})
+    telas["planilha"] = pedir("/enviar-notas", {})
     partes = b""
     for nome, valor in (("token", app.estado.token), ("disciplina", "0"), ("bimestre", "1")):
         partes += ('--x\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n'
@@ -89,6 +92,19 @@ def telas_do_programa():
     telas["confirmar"] = pedir("/preparar", marcados)
     codigo = re.search(r"name='codigo' value='([^']+)'", telas["confirmar"]).group(1)
     telas["resultado"] = pedir("/gravar", {"codigo": codigo, "autorizo": "sim"})
+    turma = {"disciplina": 0, "bimestre": 1}
+    telas["escolha"] = pedir("/consultar-turmas", {})
+    telas["turma"] = pedir("/consultar", dict(turma, atualizar=1))
+    telas["relatorio"] = pedir("/aluno", dict(turma, aluno=101))
+    marcados = dict(turma, sel_101=1, sel_202=1, sel_303=1)
+    telas["alterar"] = pedir("/alterar", dict(turma, todos=1))
+    # a lista de itens aparece aberta na foto
+    telas["atribuir"] = telas["alterar"].replace(
+        "<details class='atribuir'", "<details open class='atribuir'")
+    assert telas["atribuir"] != telas["alterar"]
+    telas["conferir_mao"] = pedir("/preparar-manual", dict(
+        marcados, alvo_101=1, alvo_303=1, add_12=1))
+    assert "Gravar no CTA" in telas["conferir_mao"]
     app.shutdown()
     falso.shutdown()
     return telas
@@ -314,6 +330,20 @@ MARCAS = {
     "confirmar": [(1, ".rolagem"), (2, "input[name=autorizo]", True),
                   (3, "texto:Gravar no CTA")],
     "resultado": [(1, "p.ok"), (2, "header button")],
+    "inicio": [(1, "form[action='/enviar-notas'] button"),
+               (2, "form[action='/consultar-turmas'] button")],
+    "escolha": [(1, "input.busca"), (2, ".turma-linha button")],
+    "turma": [(1, "input.busca"), (2, "texto:Ana Exemplo"), (0, "input[name=sel_101]", True),
+              (3, "input[name=sel_303]", True), (4, "texto:Alterar marcados →"),
+              (5, "texto:Alterar a turma toda")],
+    "relatorio": [(1, ".navegacao"), (2, "tr.atual button")],
+    "alterar": [(1, "input[name=nota_101]"), (2, "tr[data-busca] details summary"),
+                (3, "input[name=alvo_101]", True), (0, "input[name=alvo_303]", True),
+                (4, "details.atribuir summary")],
+    "atribuir": [(0, "input[name=alvo_101]", True), (0, "input[name=alvo_303]", True),
+                 (1, "input[name=add_12]", True), (2, "button.principal")],
+    "conferir_mao": [(1, ".rolagem"), (2, "input[name=autorizo]", True),
+                     (3, "texto:Gravar no CTA")],
 }
 
 # ---- o manual ----------------------------------------------------------------
@@ -361,6 +391,9 @@ SECOES = [
          "oficial do CTA (aqui está oculto). Digite usuário (2) e senha (3) do CTA e clique "
          "em <b>Entrar</b> (4). Se o programa avisar que o endereço é HTTP, sem "
          "criptografia, evite Wi-Fi público.", "login"),
+        ("<b>O que fazer.</b> Para enviar a planilha, clique em <b>Começar o envio</b> (1). "
+         "Para ver ou alterar sem planilha, clique em <b>Consultar</b> (2), explicado mais "
+         "adiante.", "inicio"),
         ("<b>Planilha.</b> Escolha a turma (1) e o período (2), arraste o arquivo .xlsx para "
          "a área tracejada, ou clique para escolher (3), e clique em <b>Abrir planilha</b> "
          "(4).", "planilha"),
@@ -376,6 +409,30 @@ SECOES = [
         ("<b>Resultado.</b> Espere a mensagem <b>Gravado e confirmado</b> (1). Guarde os "
          "valores anteriores se achar necessário. Ao terminar, clique em <b>Sair</b> (2) e "
          "feche a janela preta.", "resultado"),
+    ]),
+    ("Consultar turmas e alunos", [
+        ("<b>Turma.</b> Na tela inicial, clique em <b>Consultar</b>. Digite parte do nome para "
+         "filtrar (1), com ou sem acento, e clique no período da turma (2).", "escolha"),
+        ("<b>Alunos.</b> Busque pelo nome (1) ou clique em um aluno para ver o relatório dele "
+         "(2). Para alterar, marque os alunos (3) e clique em <b>Alterar marcados</b> (4), ou "
+         "em <b>Alterar a turma toda</b> (5).", "turma"),
+        ("<b>Relatório do aluno.</b> Mostra todos os períodos da disciplina. Passe ao aluno "
+         "anterior ou ao próximo (1) e altere um período por ele (2). <b>Ctrl+P</b> imprime "
+         "ou salva em PDF.", "relatorio"),
+    ]),
+    ("Alterar na mão, sem planilha", [
+        ("<b>Notas e faltas.</b> Troque só o que precisa mudar (1). Em <b>Marcar ou desmarcar "
+         "itens</b> (2) fica a ficha de cada aluno. Para dar o mesmo item a vários, marque "
+         "quem vai recebê-lo na coluna da esquerda (3) e clique em <b>Atribuir item da ficha "
+         "aos alunos marcados</b> (4), que aparece quando há alguém marcado.", "alterar"),
+        ("<b>Item da ficha.</b> Marque o item (1) e clique em <b>Ver o que vai mudar</b> (2).",
+         "atribuir"),
+        ("<b>Confirmar.</b> Revise as alterações (1), marque <b>Conferi e autorizo gravar no "
+         "CTA</b> (2) e clique em <b>Gravar no CTA</b> (3). <b>Só aqui os valores são "
+         "gravados.</b>", "conferir_mao"),
+        ("<b>Ficha individual:</b> só a coluna <b>Não faz tarefas</b> foi conferida contra o "
+         "site do CTA. Ao gravar outro item, abra o site e veja se ele caiu na coluna certa.",
+         None),
     ]),
 ]
 
