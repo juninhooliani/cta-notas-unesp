@@ -16,6 +16,21 @@ Programa para professores enviarem notas e faltas de uma planilha ao sistema CTA
 
 O Python necessário já vem dentro do instalador. Não é preciso instalar mais nada nem ter senha de administrador.
 
+### Sem instalar (Windows, Mac e Linux)
+
+Baixe o pacote do seu sistema na [página de versões](https://github.com/juninhooliani/cta-notas-unesp/releases/latest), extraia e abra o arquivo de abrir. O programa roda da própria pasta e não altera o computador. O arquivo `LEIA-ME.txt` dentro do pacote tem o passo a passo.
+
+- **Windows:** [NotasCTA-Portatil-Windows.zip](https://github.com/juninhooliani/cta-notas-unesp/releases/latest/download/NotasCTA-Portatil-Windows.zip). Extraia e abra `Abrir-Windows.bat`.
+- **Mac e Linux:** [NotasCTA-Portatil-Mac-Linux.tar.gz](https://github.com/juninhooliani/cta-notas-unesp/releases/latest/download/NotasCTA-Portatil-Mac-Linux.tar.gz). Extraia e abra `Abrir-Mac.command` (no Mac, na primeira vez, botão direito e **Abrir**) ou rode `./Abrir-Linux.sh`.
+- Se o computador tiver Python 3.9 ou mais novo (Mac e Linux), ele é usado. Se não tiver, o próprio arquivo de abrir baixa um Python portátil para a pasta do programa, só na primeira vez, sem senha de administrador. O arquivo é conferido por SHA-256 antes de ser usado. No Mac e no Linux esse Python vem do projeto python-build-standalone.
+- Na versão portátil, o aviso de versão nova leva à página de versões: baixe o pacote novo e abra por lá.
+
+## Atualizar
+
+Ao abrir, o programa procura uma versão nova. Se houver, a tela de entrada e a tela inicial mostram o botão **Atualizar agora**: ele baixa o instalador, fecha o programa, instala e abre de novo. Sem o clique, nada é instalado.
+
+Isso vale a partir da versão seguinte à 0.5.0. Quem tem a 0.5.0 ou anterior precisa baixar o instalador mais uma vez, pelo link acima, e instalar por cima.
+
 ## Usar
 
 Ao abrir, aparece uma janela preta e a página do programa no navegador. Deixe a janela aberta enquanto estiver usando.
@@ -52,6 +67,8 @@ Ao terminar, clique em **Sair** e feche a janela preta.
 - Antes de entrar, confira o endereço mostrado na tela de login: a senha é enviada para ele.
 - Se o endereço do CTA começar com `http://`, a conexão não é criptografada. Não use em Wi-Fi público ou compartilhado.
 - A página do programa só é acessível no próprio computador.
+- Ao abrir, o programa consulta o GitHub para saber se há versão nova. Não são enviados usuário, senha, endereço do CTA nem dados de alunos.
+- A atualização confere se o arquivo baixado está inteiro (SHA-256). Como o instalador não é assinado, essa conferência não protege contra uma invasão da conta que publica as versões.
 
 ## Para quem desenvolve
 
@@ -69,6 +86,6 @@ python -m unittest discover -s tests
 
 O manual (`manual/Manual-NotasCTA.pdf`) é gerado com `python manual/gerar.py` (precisa do Microsoft Edge). Gere de novo quando as telas mudarem.
 
-O instalador é gerado pelo GitHub Actions (`.github/workflows/instalador.yml`). Uma tag `vX.Y.Z` publica uma nova versão.
+O instalador e os pacotes portáteis são gerados pelo GitHub Actions (`.github/workflows/instalador.yml`), que testa também em Mac e Linux. Uma tag `vX.Y.Z` publica uma nova versão. Os arquivos de abrir ficam em `portatil/`; ao trocar a versão do Python, mude o workflow e esses arquivos.
 
 Licença [MIT](LICENSE).

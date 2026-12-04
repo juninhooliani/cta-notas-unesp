@@ -32,6 +32,12 @@ jobs:
           New-Item -ItemType Directory build\app\cta_notas | Out-Null
           Copy-Item iniciar.py, LICENSE build\app
           Copy-Item cta_notas\*.py build\app\cta_notas
+          # o programa instalado precisa saber a própria versão para procurar outra
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $versao = $env:GITHUB_REF_NAME.TrimStart("v")
+            if ($versao -notmatch '^\d+\.\d+\.\d+$') { throw "Tag fora do formato vX.Y.Z: $versao" }
+            Set-Content -Encoding ascii build\app\cta_notas\versao.py "VERSAO = `"$versao`""
+          }
 
       - name: Testar com o Python que vai no instalador
         shell: pwsh
@@ -57,10 +63,65 @@ jobs:
           $pasta = "$env:LOCALAPPDATA\Programs\NotasCTA"
           & "$pasta\python\python.exe" -c "import sys; sys.path.insert(0, sys.argv[1]); import iniciar; from cta_notas.web import criar_servidor; criar_servidor().server_close()" "$pasta\app"
           if ($LASTEXITCODE -ne 0) { throw "O programa instalado não abriu" }
+          # a procura por atualização depende de HTTPS no Python embutido
+          & "$pasta\python\python.exe" -c "import urllib.request; urllib.request.urlopen('https://github.com', timeout=30).close()"
+          if ($LASTEXITCODE -ne 0) { throw "Sem HTTPS no Python instalado" }
+
+      - name: Atualizar por cima e conferir que o programa reabre
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pasta = "$env:LOCALAPPDATA\Programs\NotasCTA"
+          # faz o papel do programa aberto: o instalador tem de esperar ele fechar
+          $aberto = Start-Process pwsh -ArgumentList "-NoProfile", "-Command", "Start-Sleep 15" -PassThru
+          $relogio = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process saida\NotasCTA-Setup.exe -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ATUALIZAR=1", "/PID=$($aberto.Id)" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(120000)) { throw "A atualização não terminou" }
+          if ($p.ExitCode -ne 0) { throw "Atualização falhou: $($p.ExitCode)" }
+          if ($relogio.Elapsed.TotalSeconds -lt 12) { throw "Não esperou o programa fechar" }
+          Start-Sleep 5
+          $reaberto = Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$pasta\*" }
+          if (-not $reaberto) { throw "O programa não reabriu depois da atualização" }
+          $reaberto | Stop-Process -Force
 
       - name: Juntar o manual
         shell: pwsh
         run: Copy-Item manual\Manual-NotasCTA.pdf saida\
+
+      - name: Montar o pacote portátil do Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # a versão do Python vive em dois lugares (aqui e no arquivo de abrir)
+          $bat = Get-Content portatil\Abrir-Windows.bat -Raw
+          if (-not $bat.Contains($env:PYTHON_SHA256) -or -not $bat.Contains($env:PYTHON_VERSAO)) {
+            throw "Abrir-Windows.bat tem outra versão ou SHA-256 do Python"
+          }
+          $raiz = "pacote\NotasCTA-Portatil"
+          New-Item -ItemType Directory $raiz | Out-Null
+          Copy-Item build\python, build\app $raiz -Recurse
+          Copy-Item portatil\LEIA-ME.txt $raiz
+          Set-Content -Encoding ascii "$raiz\Abrir-Windows.bat" (($bat -split "\r?\n") -join "`r`n")
+          Compress-Archive -Path $raiz -DestinationPath saida\NotasCTA-Portatil-Windows.zip
+
+      - name: Conferir o pacote portátil do Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Expand-Archive saida\NotasCTA-Portatil-Windows.zip -DestinationPath teste-portatil
+          $pasta = "teste-portatil\NotasCTA-Portatil"
+          # com o Python que vem no pacote
+          & "$pasta\Abrir-Windows.bat" /preparar
+          if ($LASTEXITCODE -ne 0) { throw "Pacote portátil não preparou o Python" }
+          & "$pasta\python\python.exe" -c "import sys; sys.path.insert(0, sys.argv[1]); import iniciar; from cta_notas.web import criar_servidor; criar_servidor().server_close()" "$pasta\app"
+          if ($LASTEXITCODE -ne 0) { throw "O programa do pacote portátil não abriu" }
+          # sem a pasta python: o arquivo de abrir tem de baixar e conferir o Python sozinho
+          Remove-Item "$pasta\python" -Recurse -Force
+          & "$pasta\Abrir-Windows.bat" /preparar
+          if ($LASTEXITCODE -ne 0) { throw "Não baixou o Python" }
+          & "$pasta\python\python.exe" -c "import sys; assert sys.version.startswith('$env:PYTHON_VERSAO')"
+          if ($LASTEXITCODE -ne 0) { throw "Python baixado com versão diferente" }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -68,11 +129,78 @@ jobs:
           path: |
             saida/NotasCTA-Setup.exe
             saida/Manual-NotasCTA.pdf
+            saida/NotasCTA-Portatil-Windows.zip
+          if-no-files-found: error
+
+  # Mac e Linux: testes com o Python do sistema e depois com o Python portátil
+  # baixado pelo próprio arquivo de abrir (sem usar o Python da máquina).
+  portatil-unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Testar com o Python do sistema
+        run: python3 -B -m unittest discover -s tests
+
+      - name: Montar o pacote
+        run: |
+          set -e
+          raiz=pacote/NotasCTA-Portatil
+          mkdir -p "$raiz/app/cta_notas"
+          cp iniciar.py LICENSE "$raiz/app/"
+          cp cta_notas/*.py "$raiz/app/cta_notas/"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            versao="${GITHUB_REF_NAME#v}"
+            printf '%s' "$versao" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+$'
+            printf 'VERSAO = "%s"\n' "$versao" > "$raiz/app/cta_notas/versao.py"
+          fi
+          cp portatil/LEIA-ME.txt "$raiz/"
+          # sempre com quebra de linha do Unix, venha o arquivo como vier
+          tr -d '\r' < portatil/abrir.sh > "$raiz/Abrir-Mac.command"
+          cp "$raiz/Abrir-Mac.command" "$raiz/Abrir-Linux.sh"
+          chmod +x "$raiz/Abrir-Mac.command" "$raiz/Abrir-Linux.sh"
+          mkdir -p saida
+          tar -czf saida/NotasCTA-Portatil-Mac-Linux.tar.gz -C pacote NotasCTA-Portatil
+
+      - name: Abrir de um pacote limpo, sem usar o Python da máquina
+        run: |
+          set -e
+          mkdir teste-portatil
+          tar -xzf saida/NotasCTA-Portatil-Mac-Linux.tar.gz -C teste-portatil
+          cd teste-portatil/NotasCTA-Portatil
+          NOTASCTA_IGNORAR_PYTHON_DO_SISTEMA=1 ./Abrir-Mac.command --preparar
+          python/bin/python3 -c "import sys; assert sys.version.startswith('3.14.10'), sys.version"
+          # o segundo uso reaproveita o Python já baixado
+          NOTASCTA_IGNORAR_PYTHON_DO_SISTEMA=1 ./Abrir-Linux.sh --preparar
+          [ ! -e .baixando ]
+          # abre de verdade e responde
+          PYTHONUNBUFFERED=1 ./Abrir-Linux.sh > ../saida.txt 2>&1 &
+          pid=$!
+          sleep 10
+          endereco=$(grep -o 'http://127.0.0.1:[0-9]*/' ../saida.txt | head -1)
+          curl -fsS "$endereco" | grep -q "Notas CTA"
+          kill $pid
+
+      - name: Testar com o Python portátil
+        run: |
+          set -e
+          teste="$PWD/teste-portatil/NotasCTA-Portatil/python/bin/python3"
+          "$teste" -B -m unittest discover -s tests
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: portatil-unix
+          path: saida/NotasCTA-Portatil-Mac-Linux.tar.gz
           if-no-files-found: error
 
   publicar:
     if: github.ref_type == 'tag'
-    needs: construir
+    needs: [construir, portatil-unix]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -81,10 +209,15 @@ jobs:
         with:
           name: instalador
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: portatil-unix
+
       - name: Criar a versão no GitHub
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           soma=$(sha256sum NotasCTA-Setup.exe | cut -d' ' -f1)
-          printf 'Instalador para Windows 10/11 (64 bits). Instruções passo a passo no arquivo Manual-NotasCTA.pdf, abaixo.\n\nNo primeiro uso, é recomendável enviar um aluno e conferir no site antes de atualizar a turma.\n\nSHA-256 do instalador: `%s`\n' "$soma" > notas.md
-          gh release create "$GITHUB_REF_NAME" NotasCTA-Setup.exe Manual-NotasCTA.pdf --repo "$GITHUB_REPOSITORY" --verify-tag --title "Notas CTA $GITHUB_REF_NAME" --notes-file notas.md
+          printf '{"versao": "%s", "sha256": "%s"}\n' "${GITHUB_REF_NAME#v}" "$soma" > versao.json
+          printf 'Instalador para Windows 10/11 (64 bits). Instruções passo a passo no arquivo Manual-NotasCTA.pdf, abaixo.\n\nSem instalar: NotasCTA-Portatil-Windows.zip (Windows) ou NotasCTA-Portatil-Mac-Linux.tar.gz (Mac e Linux).\n\nNo primeiro uso, é recomendável enviar um aluno e conferir no site antes de atualizar a turma.\n\nSHA-256 do instalador: `%s`\n' "$soma" > notas.md
+          gh release create "$GITHUB_REF_NAME" NotasCTA-Setup.exe Manual-NotasCTA.pdf NotasCTA-Portatil-Windows.zip NotasCTA-Portatil-Mac-Linux.tar.gz versao.json --repo "$GITHUB_REPOSITORY" --verify-tag --title "Notas CTA $GITHUB_REF_NAME" --notes-file notas.md
