@@ -11,6 +11,10 @@
 !/cta_notas/*.py
 !/tests/
 !/tests/*.py
+!/portatil/
+!/portatil/abrir.sh
+!/portatil/Abrir-Windows.bat
+!/portatil/LEIA-ME.txt
 !/installer/
 !/installer/notas-cta.iss
 !/manual/

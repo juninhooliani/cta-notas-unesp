@@ -44,7 +44,42 @@ Name: "{autodesktop}\Notas CTA"; Filename: "{app}\python\python.exe"; Parameters
 
 [Run]
 Filename: "{app}\python\python.exe"; Parameters: """{app}\app\iniciar.py"""; WorkingDir: "{app}\app"; Description: "{cm:LaunchProgram,Notas CTA}"; Flags: nowait postinstall skipifsilent
+; Atualização pedida de dentro do programa: instala sem perguntas e abre de novo.
+Filename: "{app}\python\python.exe"; Parameters: """{app}\app\iniciar.py"""; WorkingDir: "{app}\app"; Flags: nowait skipifnotsilent; Check: EhAtualizacao
 
 ; Só o endereço do CTA é gravado fora da pasta do programa.
 [UninstallDelete]
 Type: filesandordirs; Name: "{userappdata}\NotasCTA"
+
+[Code]
+function OpenProcess(Acesso: DWORD; Herda: BOOL; Pid: DWORD): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Objeto: THandle; Milissegundos: DWORD): DWORD;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Objeto: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function EhAtualizacao: Boolean;
+begin
+  Result := ExpandConstant('{param:ATUALIZAR|0}') = '1';
+end;
+
+// Os arquivos só podem ser trocados depois que o programa que pediu a
+// atualização fechar. $00100000 é a permissão de apenas esperar o processo.
+function InitializeSetup: Boolean;
+var
+  Pid: Integer;
+  Processo: THandle;
+begin
+  Pid := StrToIntDef(ExpandConstant('{param:PID|0}'), 0);
+  if Pid > 0 then
+  begin
+    Processo := OpenProcess($00100000, False, Pid);
+    if Processo <> 0 then
+    begin
+      WaitForSingleObject(Processo, 30000);
+      CloseHandle(Processo);
+    end;
+  end;
+  Result := True;
+end;

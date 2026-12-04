@@ -5,13 +5,21 @@ login sempre mostra qual está em uso.
 """
 import json
 import os
+import sys
 import urllib.parse
 
 CONTROLADOR = "DocenteController"
 
 
 def arquivo_padrao():
-    base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    """Pasta de configuração do usuário em cada sistema."""
+    casa = os.path.expanduser("~")
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA") or casa
+    elif sys.platform == "darwin":
+        base = os.path.join(casa, "Library", "Application Support")
+    else:
+        base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(casa, ".config")
     return os.path.join(base, "NotasCTA", "config.json")
 
 

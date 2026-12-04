@@ -6,11 +6,13 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import busca, config, telas_consulta, telas_edicao, telas_envio, telas_importacao
+from . import (atualizacao, busca, config, telas_consulta, telas_edicao, telas_envio,
+               telas_importacao)
 from .base_html import cartao, e, formulario, nome_periodo, passos
 from .cliente import ClienteCTA, ErroCTA, periodos_da_disciplina
 from .estilo import ESTILO
 from .inventario import Inventario
+from .versao import VERSAO
 from .xlsx import ErroPlanilha
 
 LIMITE_FORMULARIO = 100 * 1024
@@ -42,6 +44,9 @@ class Estado:
         self.token = secrets.token_urlsafe(32)
         # Uma operação por vez: o CTA guarda a turma selecionada na sessão.
         self.trava = threading.Lock()
+        self.nova = None  # versão mais nova publicada, se houver
+        self.verificacao = None  # sinal de que a procura por ela terminou
+        self.atualizando = False
         self.limpar()
 
     def limpar(self):
@@ -76,8 +81,9 @@ class Pagina(BaseHTTPRequestHandler):
             "Notas CTA</a></h1>%s</div></header><main>" % (ESTILO, quem)
         )
         fim = (
-            "</main><footer>Nada é gravado no CTA sem a sua confirmação na tela de envio."
-            "</footer><script>%s</script></body></html>" % busca.SCRIPT
+            "</main><footer>Nada é gravado no CTA sem a sua confirmação na tela de envio.%s"
+            "</footer><script>%s</script></body></html>"
+            % ("" if VERSAO == "0.0.0" else " Versão %s." % e(VERSAO), busca.SCRIPT)
         )
         pagina = (inicio + corpo + fim).encode("utf-8") if isinstance(corpo, str) else None
         try:
@@ -116,7 +122,7 @@ class Pagina(BaseHTTPRequestHandler):
         campos = (
             "<label>Endereço do CTA<input name='endereco' required autocomplete='off' "
             "autofocus value='%s'></label>" % e(self.server.estado.url_cta))
-        return passos(1) + cartao(
+        return self._aviso_de_versao() + passos(1) + cartao(
             "<h3>Informe o endereço do CTA</h3>"
             + (("<p class='erro'>%s</p>" % e(erro)) if erro else "")
             + "<p>Abra o CTA no navegador, como de costume, copie o endereço da barra "
@@ -135,7 +141,7 @@ class Pagina(BaseHTTPRequestHandler):
             "</label><label>Senha<input name='senha' type='password' required "
             "autocomplete='off'></label>"
         )
-        return passos(1) + cartao(
+        return self._aviso_de_versao() + passos(1) + cartao(
             "<h3>Entre com seu usuário do CTA</h3>"
             + (("<p class='erro'>%s</p>" % e(erro)) if erro else "")
             + self._formulario("/entrar", "Entrar", conteudo=campos, classe="principal")
@@ -156,7 +162,53 @@ class Pagina(BaseHTTPRequestHandler):
         if not estado.conta["disciplinas"]:
             return (("<p class='erro'>%s</p>" % e(erro)) if erro else "") + cartao(
                 "<p>O login não retornou nenhuma disciplina.</p>")
-        return telas_consulta.tela_inicio(estado.token, erro)
+        return self._aviso_de_versao() + telas_consulta.tela_inicio(estado.token, erro)
+
+    def _aviso_de_versao(self):
+        """Só nas telas de entrada e início, nunca no meio de um lançamento."""
+        nova = self.server.estado.nova
+        if nova is None:
+            return ""
+        if not atualizacao.pode_instalar():
+            return (
+                "<div class='aviso'><p><b>Há uma versão nova (%s).</b> Baixe o pacote novo "
+                "na <a href='%s/latest' target='_blank' rel='noreferrer'>página do projeto</a>, "
+                "extraia em outra pasta e abra por lá.</p></div>"
+                % (e(nova["versao"]), e(atualizacao.VERSOES)))
+        return (
+            "<div class='aviso'><p><b>Há uma versão nova (%s).</b> O programa baixa, "
+            "instala, fecha e abre de novo; depois é preciso entrar outra vez.</p>%s</div>"
+            % (e(nova["versao"]),
+               self._formulario("/atualizar", "Atualizar agora", classe="principal")))
+
+    def _atualizar(self):
+        estado = self.server.estado
+        if estado.atualizando:
+            return "<p>A atualização já está em andamento.</p>"
+        if estado.nova is not None and atualizacao.pode_instalar():
+            try:
+                atualizacao.instalar(atualizacao.baixar(estado.nova))
+            except atualizacao.ErroAtualizacao as erro:
+                return (
+                    "<p class='erro'>%s O programa continua como estava. Se repetir, "
+                    "<a href='%s/latest' target='_blank' rel='noreferrer'>baixe a versão "
+                    "nova</a> e instale.</p>" % (e(erro), e(atualizacao.VERSOES))
+                    + (self._tela_login() if estado.conta is None else self._tela_inicio()))
+        else:
+            return self._tela_login() if estado.conta is None else self._tela_inicio()
+        estado.atualizando = True
+        if estado.cliente:
+            try:
+                estado.cliente.sair()
+            except ErroCTA:
+                pass  # a sessão do CTA expira sozinha
+        estado.limpar()
+        # dá tempo de esta página chegar ao navegador antes de o programa fechar
+        threading.Timer(1.5, self.server.shutdown).start()
+        return cartao(
+            "<h3>Atualizando…</h3><p>O programa vai fechar e abrir de novo, em uma nova "
+            "aba. Pode fechar esta.</p><p class='suave'>Se não abrir em um minuto, use o "
+            "atalho <b>Notas CTA</b>.</p>", "estreito")
 
     def _tela_envio(self, erro=""):
         """Primeiro passo do envio: turma, período e planilha."""
@@ -266,6 +318,8 @@ class Pagina(BaseHTTPRequestHandler):
             return self._responder("<p>Endereço não permitido.</p>", 403)
         if self.path != "/":
             return self._responder("<p>Página não encontrada.</p>", 404)
+        if self.server.estado.verificacao:
+            self.server.estado.verificacao.wait(3)  # para o aviso já sair na primeira tela
         with self.server.estado.trava:
             if self.server.estado.conta is None:
                 corpo = self._tela_login()
@@ -321,6 +375,8 @@ class Pagina(BaseHTTPRequestHandler):
 
     def _executar(self, campos, arquivo=None):
         estado = self.server.estado
+        if self.path == "/atualizar":
+            return self._atualizar()
         # o endereço só muda com a sessão encerrada
         if estado.conta is None:
             if self.path == "/endereco":

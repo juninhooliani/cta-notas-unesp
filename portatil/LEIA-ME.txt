@@ -1,0 +1,35 @@
+NOTAS CTA - VERSAO PORTATIL
+
+Nao precisa instalar nada. O programa roda desta pasta e nao altera o computador.
+Projeto independente, sem vinculo oficial com a UNESP. Confira sempre o resultado no site do CTA.
+
+WINDOWS 10 ou 11
+1. Clique com o botao direito no arquivo .zip e escolha "Extrair tudo".
+   (Nao abra o programa de dentro do .zip: o Windows nao deixa.)
+2. Na pasta extraida, de um duplo clique em "Abrir-Windows.bat".
+3. Se aparecer "O Windows protegeu o computador", clique em "Mais informacoes" e
+   em "Executar assim mesmo". Faca isso somente com o arquivo baixado da pagina oficial do projeto.
+
+MAC
+1. De um duplo clique no arquivo .tar.gz para extrair.
+2. Clique com o botao direito em "Abrir-Mac.command" e escolha "Abrir".
+   Na pergunta de seguranca, escolha "Abrir" de novo. Depois disso, um duplo clique basta.
+3. Na primeira vez, o programa baixa um Python portatil (cerca de 30 MB), sem pedir senha.
+
+LINUX
+1. Extraia o arquivo .tar.gz.
+2. Abra um terminal na pasta e rode:   ./Abrir-Linux.sh
+   (ou, no gerenciador de arquivos, clique com o botao direito e escolha executar).
+3. Se o computador ja tiver Python 3.9 ou mais novo, ele e usado. Se nao, o programa
+   baixa um Python portatil (cerca de 30 MB), sem pedir senha.
+
+DEPOIS DE ABRIR
+Uma janela de texto e a pagina do programa abrem. Deixe a janela aberta enquanto usa.
+Na primeira vez, cole o endereco do CTA (copie da barra do navegador) e entre com seu usuario.
+Ao terminar, clique em "Sair" na pagina e feche a janela.
+
+ATUALIZAR
+Quando houver versao nova, a pagina avisa. Baixe o pacote novo na pagina do projeto,
+extraia em outra pasta e abra por la. A pasta antiga pode ser apagada.
+
+Pagina do projeto: https://github.com/juninhooliani/cta-notas-unesp/releases/latest
