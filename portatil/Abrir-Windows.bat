@@ -6,6 +6,8 @@ rem   Abrir-Windows.bat /preparar   so deixa o Python pronto, sem abrir o progra
 setlocal
 cd /d "%~dp0"
 set "NOTASCTA_PORTATIL=1"
+rem Um PowerShell mais novo que abriu este arquivo deixa uma configuracao que quebra o do Windows.
+set "PSModulePath="
 set "PYTHON_VERSAO=3.14.10"
 set "PYTHON_SHA256=90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
 
